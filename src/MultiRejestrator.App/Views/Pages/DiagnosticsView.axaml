@@ -30,32 +30,62 @@
                     VerticalAlignment="Center" ToolTip.Tip="Pobiera stan urządzenia oraz liczniki impulsów i liczniki urządzenia" />
         </Grid>
 
+        <!-- Moduł komórkowy: wartości + osobna kolumna monitora sygnału GSM (uwaga 1 do v0.2.0) -->
+        <Border Classes="card" Padding="18,12">
+            <Grid ColumnDefinitions="*,24,1,24,340">
+                <StackPanel>
+                    <TextBlock Classes="h3" Text="Moduł komórkowy" Margin="0,0,0,8" />
+                    <ItemsControl ItemsSource="{Binding ModemRows}" />
+                </StackPanel>
+                <Border Grid.Column="2" Background="#E3E6EB" />
+                <StackPanel Grid.Column="4" Spacing="8">
+                    <Grid ColumnDefinitions="*,Auto">
+                        <TextBlock Classes="h3" Text="Monitorowanie sygnału GSM (co 2 s)" VerticalAlignment="Center" TextWrapping="Wrap" />
+                        <ToggleSwitch Grid.Column="1" IsChecked="{Binding IsMonitoring}" IsEnabled="{Binding CanUseDevice}"
+                                      OnContent="Wł." OffContent="Wył." AutomationProperties.Name="Monitorowanie sygnału GSM" />
+                    </Grid>
+                    <Grid ColumnDefinitions="170,*" RowDefinitions="Auto,Auto,Auto" RowSpacing="6">
+                        <TextBlock Text="Poziom sygnału GSM" Classes="muted" />
+                        <TextBlock Grid.Column="1" Text="{Binding MonitorSignal}" FontWeight="SemiBold" />
+                        <TextBlock Grid.Row="1" Text="Stan modułu GSM" Classes="muted" />
+                        <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding MonitorState}" FontWeight="SemiBold" TextWrapping="Wrap" />
+                        <TextBlock Grid.Row="2" Text="Do końca trybu Monitor" Classes="muted" />
+                        <TextBlock Grid.Row="2" Grid.Column="1" Text="{Binding MonitorRemaining}" FontWeight="SemiBold" />
+                    </Grid>
+                    <Border BorderBrush="#E3E6EB" BorderThickness="0,0,0,1" Height="66">
+                        <ItemsControl ItemsSource="{Binding SignalHistory}" VerticalAlignment="Bottom">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <StackPanel Orientation="Horizontal" Spacing="2" VerticalAlignment="Bottom" />
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="x:Double">
+                                    <Border Width="4" Height="{Binding}" Background="#1F5BD8" CornerRadius="2,2,0,0" VerticalAlignment="Bottom" />
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </Border>
+                    <TextBlock Text="{Binding MonitorText}" Classes="muted small" TextWrapping="Wrap" />
+                </StackPanel>
+            </Grid>
+        </Border>
+
         <Grid ColumnDefinitions="*,16,*">
             <StackPanel>
+                <!-- Raport na żądanie – bezpośrednio pod „Moduł komórkowy” (uwaga 3) -->
                 <Border Classes="card" Padding="18,12">
-                    <StackPanel>
-                        <Grid ColumnDefinitions="*,Auto">
-                            <TextBlock Classes="h3" Text="Moduł komórkowy" />
-                            <CheckBox Grid.Column="1" Content="Monitorowanie sygnału GSM (co 2 s)" IsChecked="{Binding IsMonitoring}" IsEnabled="{Binding CanUseDevice}" />
-                        </Grid>
-                        <StackPanel IsVisible="{Binding IsMonitoring}" Margin="0,8,0,4">
-                            <Border BorderBrush="#E3E6EB" BorderThickness="0,0,0,1" Height="66">
-                                <ItemsControl ItemsSource="{Binding SignalHistory}" VerticalAlignment="Bottom">
-                                    <ItemsControl.ItemsPanel>
-                                        <ItemsPanelTemplate>
-                                            <StackPanel Orientation="Horizontal" Spacing="3" VerticalAlignment="Bottom" />
-                                        </ItemsPanelTemplate>
-                                    </ItemsControl.ItemsPanel>
-                                    <ItemsControl.ItemTemplate>
-                                        <DataTemplate x:DataType="x:Double">
-                                            <Border Width="7" Height="{Binding}" Background="#1F5BD8" CornerRadius="3,3,0,0" VerticalAlignment="Bottom" />
-                                        </DataTemplate>
-                                    </ItemsControl.ItemTemplate>
-                                </ItemsControl>
-                            </Border>
-                            <TextBlock Text="{Binding MonitorText}" Classes="muted small" Margin="0,6,0,0" />
+                    <StackPanel Spacing="8">
+                        <TextBlock Classes="h3" Text="Raport na żądanie" />
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <TextBlock Text="Opóźnienie" VerticalAlignment="Center" Classes="muted" />
+                            <TextBox Text="{Binding ReportDelay}" Width="80" />
+                            <TextBlock Text="s" VerticalAlignment="Center" Classes="muted" />
+                            <Button Content="Wyślij raport" Command="{Binding RequestReportCommand}" IsEnabled="{Binding CanUseDevice}" />
+                            <CheckBox Content="Monitoruj stan" IsChecked="{Binding WatchAfterReport}" IsEnabled="{Binding !IsReportWatching}"
+                                      ToolTip.Tip="Po wysłaniu rozkazu odpytuje co 3 s stan modułu i poziom sygnału, aż moduł włączy się i wyłączy" />
                         </StackPanel>
-                        <ItemsControl ItemsSource="{Binding ModemRows}" Margin="0,8,0,0" />
+                        <TextBlock Text="{Binding ReportWatchText}" Classes="muted small" TextWrapping="Wrap" />
                     </StackPanel>
                 </Border>
 
@@ -71,17 +101,6 @@
                     </StackPanel>
                 </Border>
 
-                <Border Classes="card" Padding="18,12">
-                    <StackPanel Spacing="8">
-                        <TextBlock Classes="h3" Text="Raport na żądanie" />
-                        <StackPanel Orientation="Horizontal" Spacing="8">
-                            <TextBlock Text="Opóźnienie" VerticalAlignment="Center" Classes="muted" />
-                            <TextBox Text="{Binding ReportDelay}" Width="90" />
-                            <TextBlock Text="s" VerticalAlignment="Center" Classes="muted" />
-                            <Button Content="Wyślij raport" Command="{Binding RequestReportCommand}" IsEnabled="{Binding CanUseDevice}" />
-                        </StackPanel>
-                    </StackPanel>
-                </Border>
             </StackPanel>
 
             <StackPanel Grid.Column="2">
@@ -129,7 +148,7 @@
                     <StackPanel Spacing="6">
                         <TextBlock Classes="h3" Text="Wejścia i wyjścia, odczyt pamięci" />
                         <TextBlock Classes="muted" TextWrapping="Wrap"
-                                   Text="Niedostępne: Protokół rev3892 nie zawiera ramek stanu wejść/wyjść ani odczytu pamięci. Funkcje zostaną dodane po uzupełnieniu Protokołu." />
+                                   Text="Niedostępne: Protokół rev3907 nie zawiera ramek stanu wejść/wyjść ani odczytu pamięci. Funkcje zostaną dodane po uzupełnieniu Protokołu." />
                     </StackPanel>
                 </Border>
             </StackPanel>

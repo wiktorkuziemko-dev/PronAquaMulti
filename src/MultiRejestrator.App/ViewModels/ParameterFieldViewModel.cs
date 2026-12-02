@@ -36,6 +36,7 @@ public partial class ParameterFieldViewModel : ObservableObject
     public string Unit => Definition.EditKind switch
     {
         EditKind.Bcd => "8 cyfr",
+        EditKind.FixedText => $"zawsze {Definition.Max} znaki, tryb nadpisywania",
         EditKind.Hex => $"{Value.Length}/{Definition.Max ?? Definition.Size * 2}",
         EditKind.Text when Definition.Size >= 18 => $"{Value.Length}/{Definition.Max ?? Definition.Size}",
         _ => Definition.Unit,
@@ -48,7 +49,10 @@ public partial class ParameterFieldViewModel : ObservableObject
 
     public bool IsBitmask => Definition.EditKind == EditKind.Bitmask;
 
-    public bool IsTextBox => !IsEnum && !IsBitmask;
+    public bool IsTextBox => !IsEnum && !IsBitmask && !IsOverwrite;
+
+    /// <summary>Tekst o stałej długości w trybie nadpisywania (Id 3).</summary>
+    public bool IsOverwrite => Definition.EditKind == EditKind.FixedText;
 
     public bool IsMonospace => Definition.EditKind is EditKind.Hex or EditKind.Bcd or EditKind.Digits;
 
@@ -57,6 +61,7 @@ public partial class ParameterFieldViewModel : ObservableObject
         EditKind.Hex => 560,
         EditKind.Bcd => 140,
         EditKind.Digits => 90,
+        EditKind.FixedText => 70,
         EditKind.Text => Definition.Size switch
         {
             <= 2 => 70,
@@ -69,7 +74,7 @@ public partial class ParameterFieldViewModel : ObservableObject
 
     public int MaxLength => Definition.EditKind switch
     {
-        EditKind.Text or EditKind.Digits => (int)(Definition.Max ?? Definition.Size),
+        EditKind.Text or EditKind.Digits or EditKind.FixedText => (int)(Definition.Max ?? Definition.Size),
         EditKind.Hex => (int)(Definition.Max ?? Definition.Size * 2),
         EditKind.Bcd => 8,
         _ => 12,

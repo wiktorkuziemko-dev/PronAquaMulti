@@ -7,7 +7,7 @@
         <Grid ColumnDefinitions="*,Auto" Margin="0,0,0,8">
             <TextBlock Classes="h2" Text="Dane pomiarowe" />
             <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8">
-                <TextBlock Text="Indeks dnia" VerticalAlignment="Center" Classes="muted" />
+                <TextBlock Text="{Binding DayIndexHint, StringFormat='Indeks dnia ({0})'}" VerticalAlignment="Center" Classes="muted" />
                 <TextBox Text="{Binding DayIndex}" Width="90" />
                 <Button Classes="primary" Content="Odczytaj dzień" Command="{Binding ReadCommand}" IsEnabled="{Binding CanRead}" />
                 <Button Content="Eksportuj CSV…" Command="{Binding ExportCommand}" IsEnabled="{Binding HasRows}" />

@@ -1,6 +1,7 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:MultiRejestrator.App.ViewModels"
+             xmlns:c="using:MultiRejestrator.App.Controls"
              x:Class="MultiRejestrator.App.Views.ParameterFieldView"
              x:DataType="vm:ParameterFieldViewModel">
     <Border Classes="row" Classes.changed="{Binding IsChanged}" Classes.error="{Binding HasError}">
@@ -11,6 +12,10 @@
                 <TextBox IsVisible="{Binding IsTextBox}" Text="{Binding Value}" Width="{Binding InputWidth}"
                          MaxLength="{Binding MaxLength}" IsEnabled="{Binding IsEnabled}" Classes.mono="{Binding IsMonospace}" Classes.required="{Binding IsRequired}" Classes.missing="{Binding IsMissing}" VerticalAlignment="Center"
                          AutomationProperties.Name="{Binding Label}" />
+                <c:OverwriteTextBox IsVisible="{Binding IsOverwrite}" Text="{Binding Value}" Width="{Binding InputWidth}"
+                                    MaxLength="{Binding MaxLength}" IsEnabled="{Binding IsEnabled}" Classes="mono"
+                                    Classes.required="{Binding IsRequired}" Classes.missing="{Binding IsMissing}" VerticalAlignment="Center"
+                                    AutomationProperties.Name="{Binding Label}" />
                 <ComboBox IsVisible="{Binding IsEnum}" ItemsSource="{Binding Options}" SelectedItem="{Binding SelectedOption}"
                           MinWidth="240" IsEnabled="{Binding IsEnabled}" AutomationProperties.Name="{Binding Label}" />
                 <ItemsControl IsVisible="{Binding IsBitmask}" ItemsSource="{Binding Bits}" IsEnabled="{Binding IsEnabled}">

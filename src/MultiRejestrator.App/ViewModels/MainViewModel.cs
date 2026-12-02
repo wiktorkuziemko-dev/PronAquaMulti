@@ -530,7 +530,7 @@ public partial class MainViewModel : ViewModelBase
 
     private async Task KeepAliveAsync()
     {
-        if (_session is null || !IsConnected || IsBusy || CurrentDialog is not null || Diagnostics.IsMonitoring)
+        if (_session is null || !IsConnected || IsBusy || CurrentDialog is not null || Diagnostics.IsBackgroundPolling)
         {
             return;
         }

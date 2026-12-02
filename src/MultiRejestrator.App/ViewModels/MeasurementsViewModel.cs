@@ -12,7 +12,7 @@ public sealed record MeasureRow(string Channel, string InputType, string Time, s
 
 /// <summary>
 /// Dane pomiarowe z ramki Measure Report (0x0018).
-/// ZAŁOŻENIE: zastępuje „bufor zdarzeń” z pkt 13 Założeń, którego Protokół rev3892 nie opisuje (docs/decyzje.md).
+/// ZAŁOŻENIE: zastępuje „bufor zdarzeń” z pkt 13 Założeń, którego Protokół rev3907 nie opisuje (docs/decyzje.md).
 /// </summary>
 public sealed partial class MeasurementsViewModel : PageViewModel
 {
@@ -44,6 +44,13 @@ public sealed partial class MeasurementsViewModel : PageViewModel
 
     public bool HasRows => Rows.Count > 0;
 
+    /// <summary>Liczba dni pomiarowych w pamięci urządzenia (Day Table Size, rev3907) – znana po pierwszym odczycie.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(DayIndexHint))]
+    public partial uint? DayTableSize { get; set; }
+
+    public string DayIndexHint => DayTableSize is { } n and > 0 ? $"0 … {n - 1}" : "od 0";
+
     public bool CanRead => _main.IsConnected && !_main.IsBusy && !IsReading;
 
     public void NotifyConnectionChanged() => OnPropertyChanged(nameof(CanRead));
@@ -61,6 +68,12 @@ public sealed partial class MeasurementsViewModel : PageViewModel
             return;
         }
 
+        if (DayTableSize is { } size and > 0 && day >= size)
+        {
+            _main.ShowToast($"Urządzenie przechowuje {size} dni pomiarowych – podaj indeks od 0 do {size - 1}.");
+            return;
+        }
+
         _cts = new CancellationTokenSource();
         IsReading = true;
         Progress = 0;
@@ -73,7 +86,9 @@ public sealed partial class MeasurementsViewModel : PageViewModel
                 _day = await session.ReadMeasureDayAsync(day, progress, linked.Token);
                 Fill();
                 var date = _day.DayStart is { } d ? d.ToLocalTime().ToString("dd.MM.yyyy", CultureInfo.InvariantCulture) : "nieznana data";
-                Summary = $"Dzień {_day.DayIndex} ({date}): {_day.RecordCount} raportów z {_day.Channels.Count} kanałów. Odczyt nie kasuje danych w urządzeniu.";
+                DayTableSize = _day.DayTableSize;
+                Summary = $"Dzień {_day.DayIndex} ({date}): {_day.RecordCount} raportów z {_day.Channels.Count} kanałów. " +
+                          $"W pamięci urządzenia: {_day.DayTableSize} dni (indeksy 0–{Math.Max(0, (long)_day.DayTableSize - 1)}). Odczyt nie kasuje danych w urządzeniu.";
             });
         }
         finally

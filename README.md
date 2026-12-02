@@ -3,7 +3,7 @@
 Aplikacja okienkowa dla Windows do konfiguracji, odczytu danych i diagnostyki urządzeń
 MultiRejestrator (PronAquaMulti) przez port szeregowy RS232/UART.
 
-> **Stan:** wersja robocza 0.2 (po uwagach z testów 10.11.2026) – pełna konfiguracja, pliki, porównanie, diagnostyka z licznikami i dane pomiarowe
+> **Stan:** wersja robocza 0.3 (po uwagach do v0.2.0, Protokół rev3907) – pełna konfiguracja, pliki, porównanie, diagnostyka z licznikami i dane pomiarowe
 > zgodnie z Protokołem rev3907. Luki w Protokole i przyjęte założenia: [`docs/decyzje.md`](docs/decyzje.md).
 
 ## Dokumentacja

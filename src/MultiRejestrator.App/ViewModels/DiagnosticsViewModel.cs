@@ -2,6 +2,7 @@ using System.Collections.ObjectModel;
 using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using MultiRejestrator.Core.Device;
 using MultiRejestrator.Core.Parameters;
 
 namespace MultiRejestrator.App.ViewModels;
@@ -53,7 +54,9 @@ public sealed partial class DiagnosticsViewModel : PageViewModel
     private static readonly ushort[] DeviceIds = [DeviceStateIds.PowerSource, DeviceStateIds.BatteryVoltage, DeviceStateIds.RegulatedVoltage, DeviceStateIds.Temperature, DeviceStateIds.Tamper, DeviceStateIds.TimeSinceReset, DeviceStateIds.ResetReason];
 
     private readonly MainViewModel _main;
-    private CancellationTokenSource? _monitorCts;
+    private readonly GsmMonitorSchedule _monitor = new();
+    private bool _monitorLoopRunning;
+    private bool _reportWatchRunning;
     private IReadOnlyDictionary<ushort, string> _state = new Dictionary<ushort, string>();
 
     public DiagnosticsViewModel(MainViewModel main)
@@ -97,11 +100,38 @@ public sealed partial class DiagnosticsViewModel : PageViewModel
     [ObservableProperty]
     public partial string ReportDelay { get; set; } = "0";
 
+    /// <summary>Przełącznik „Monitorowanie sygnału GSM (co 2 s)” (uwaga 1 do v0.2.0).</summary>
     [ObservableProperty]
     public partial bool IsMonitoring { get; set; }
 
+    /// <summary>Odpytywanie trwa – włączone albo wygasa po wyłączeniu (aż Id 16 = 0).</summary>
     [ObservableProperty]
-    public partial string MonitorText { get; set; } = string.Empty;
+    public partial bool IsMonitorPolling { get; set; }
+
+    [ObservableProperty]
+    public partial string MonitorSignal { get; set; } = "—";
+
+    [ObservableProperty]
+    public partial string MonitorState { get; set; } = "—";
+
+    [ObservableProperty]
+    public partial string MonitorRemaining { get; set; } = "—";
+
+    [ObservableProperty]
+    public partial string MonitorText { get; set; } = "Włącz przełącznik, aby odpytywać urządzenie co 2 s.";
+
+    /// <summary>„Monitoruj stan” przy „Wyślij raport” (uwaga 4 do v0.2.0).</summary>
+    [ObservableProperty]
+    public partial bool WatchAfterReport { get; set; }
+
+    [ObservableProperty]
+    public partial bool IsReportWatching { get; set; }
+
+    [ObservableProperty]
+    public partial string ReportWatchText { get; set; } = string.Empty;
+
+    /// <summary>Urządzenie jest odpytywane w tle – program wstrzymuje wtedy HELLO.</summary>
+    public bool IsBackgroundPolling => IsMonitorPolling || IsReportWatching;
 
     [ObservableProperty]
     public partial string LastRefresh { get; set; } = "Dane nie zostały jeszcze pobrane.";
@@ -114,6 +144,10 @@ public sealed partial class DiagnosticsViewModel : PageViewModel
     public bool CanWriteCounters => CanUseDevice && CountersLoaded;
 
     partial void OnCountersLoadedChanged(bool value) => OnPropertyChanged(nameof(CanWriteCounters));
+
+    partial void OnIsMonitorPollingChanged(bool value) => OnPropertyChanged(nameof(IsBackgroundPolling));
+
+    partial void OnIsReportWatchingChanged(bool value) => OnPropertyChanged(nameof(IsBackgroundPolling));
 
     public void NotifyConnectionChanged()
     {
@@ -243,74 +277,181 @@ public sealed partial class DiagnosticsViewModel : PageViewModel
             return;
         }
 
-        await _main.RunDeviceAsync("Raport na żądanie", async (session, ct) =>
+        var sent = await _main.RunDeviceAsync("Raport na żądanie", async (session, ct) =>
         {
             var id = await session.RequestReportAsync(delay, ct);
             _main.ShowToast($"Urządzenie przyjęło żądanie raportu (ID raportu {id}, opóźnienie {delay} s).");
         });
+
+        if (sent && WatchAfterReport && !_reportWatchRunning)
+        {
+            await WatchReportAsync();
+        }
+    }
+
+    /// <summary>
+    /// Po raporcie na żądanie: co 3 s stan modułu i poziom sygnału, podgląd w „Moduł komórkowy”.
+    /// Koniec wg <see cref="ReportStateWatcher"/>; potem pole „Monitoruj stan” jest odznaczane (uwaga 4).
+    /// </summary>
+    private async Task WatchReportAsync()
+    {
+        _reportWatchRunning = true;
+        IsReportWatching = true;
+        var watcher = new ReportStateWatcher(DateTimeOffset.Now);
+        try
+        {
+            while (_main.IsConnected)
+            {
+                GsmStatus? status = null;
+                if (!await _main.RunDeviceAsync("Monitorowanie stanu po raporcie", async (session, ct) => status = await session.ReadGsmStatusAsync(false, ct), quiet: true))
+                {
+                    break;
+                }
+
+                ShowLiveStatus(status!);
+                var now = DateTimeOffset.Now;
+                var phase = watcher.Update(status!.State, now);
+                if (phase == ReportWatchPhase.Finished)
+                {
+                    break;
+                }
+
+                var left = (phase == ReportWatchPhase.WaitingForModuleOn ? ReportStateWatcher.StartTimeout : ReportStateWatcher.RunTimeout) - watcher.Elapsed(now);
+                ReportWatchText = phase == ReportWatchPhase.WaitingForModuleOn
+                    ? $"Czekam na włączenie modułu GSM (jeszcze maks. {Math.Max(0, (int)left.TotalSeconds)} s)…"
+                    : $"Moduł pracuje – czekam na jego wyłączenie (jeszcze maks. {Math.Max(0, (int)left.TotalSeconds)} s)…";
+                await Task.Delay(ReportStateWatcher.PollInterval);
+            }
+        }
+        finally
+        {
+            ReportWatchText = watcher.Result switch
+            {
+                ReportWatchResult.Completed => $"Raport wysłany – moduł włączył się i wyłączył ({DateTime.Now:HH:mm:ss}).",
+                ReportWatchResult.ModuleDidNotStart => "Moduł nie włączył się w ciągu 60 s – zakończono monitorowanie stanu.",
+                ReportWatchResult.ModuleDidNotStop => "Moduł nie wyłączył się w ciągu 120 s – zakończono monitorowanie stanu.",
+                _ => "Monitorowanie stanu przerwane.",
+            };
+            WatchAfterReport = false;
+            IsReportWatching = false;
+            _reportWatchRunning = false;
+        }
     }
 
     partial void OnIsMonitoringChanged(bool value)
     {
         if (value)
         {
-            _ = StartMonitorAsync();
+            if (!_main.IsConnected)
+            {
+                IsMonitoring = false;
+                return;
+            }
+
+            _monitor.SwitchOn();
+            if (!_monitorLoopRunning)
+            {
+                _ = MonitorLoopAsync();
+            }
         }
         else
         {
-            StopMonitor();
+            _monitor.SwitchOff();
         }
     }
 
-    /// <summary>Monitor sygnału GSM (odpowiedź 6.1.13): start ramką 0x0017, potem co 2 s stan modułu i poziom sygnału.</summary>
-    private async Task StartMonitorAsync()
+    /// <summary>
+    /// Monitor sygnału GSM (uwaga 1 do v0.2.0): przy włączonym przełączniku co 5 s REQ_MONITOR_GSM,
+    /// co 2 s REQ_DEVICE_STATE (Id 1, 3, 16). Po wyłączeniu odpytywanie trwa, aż Id 16 = 0.
+    /// </summary>
+    private async Task MonitorLoopAsync()
     {
-        if (!_main.IsConnected)
-        {
-            IsMonitoring = false;
-            return;
-        }
-
-        var ok = await _main.RunDeviceAsync("Start monitora sygnału GSM", (session, ct) => session.StartGsmMonitorAsync(ct));
-        if (!ok)
-        {
-            IsMonitoring = false;
-            return;
-        }
-
+        _monitorLoopRunning = true;
+        IsMonitorPolling = true;
         SignalHistory.Clear();
-        _monitorCts = new CancellationTokenSource();
-        var token = _monitorCts.Token;
-        while (!token.IsCancellationRequested && _main.IsConnected)
+        try
         {
-            await _main.RunDeviceAsync("Monitor sygnału GSM", async (session, ct) =>
+            while (_monitor.IsPolling && _main.IsConnected)
             {
-                var status = await session.ReadGsmStatusAsync(ct);
-                var stateDef = ParameterCatalog.DeviceState[DeviceStateIds.GsmState];
-                var state = status.State is { } s ? stateDef.OptionLabel(s) : "—";
-                MonitorText = $"CSQ {status.SignalLevel?.ToString(CultureInfo.InvariantCulture) ?? "—"} z 31 · {state} · {DateTime.Now:HH:mm:ss}";
-                SignalHistory.Add(Math.Clamp(status.SignalLevel ?? 0, 0, 31) / 31.0 * 60 + 2);
-                while (SignalHistory.Count > 60)
+                GsmStatus? status = null;
+                var ok = await _main.RunDeviceAsync("Monitor sygnału GSM", async (session, ct) =>
                 {
-                    SignalHistory.RemoveAt(0);
-                }
-            }, quiet: true);
+                    var now = DateTimeOffset.Now;
+                    if (_monitor.ShouldSendMonitorFrame(now))
+                    {
+                        await session.StartGsmMonitorAsync(ct);
+                        _monitor.MonitorFrameSent(now);
+                    }
 
-            try
-            {
-                await Task.Delay(TimeSpan.FromSeconds(2), token);
+                    status = await session.ReadGsmStatusAsync(true, ct);
+                }, quiet: true);
+
+                if (!ok)
+                {
+                    break;
+                }
+
+                ShowLiveStatus(status!);
+                MonitorRemaining = status!.MonitorRemaining is { } r ? $"{r} s" : "—";
+                _monitor.OnRemaining(status.MonitorRemaining);
+                MonitorText = _monitor.IsSwitchedOn
+                    ? $"Włączone – odczyt {DateTime.Now:HH:mm:ss}."
+                    : _monitor.IsPolling ? "Wyłączone – odpytywanie do końca trybu Monitor GSM w urządzeniu." : "Tryb Monitor GSM w urządzeniu zakończony.";
+                if (!_monitor.IsPolling)
+                {
+                    break;
+                }
+
+                await Task.Delay(GsmMonitorSchedule.PollInterval);
             }
-            catch (TaskCanceledException)
+        }
+        finally
+        {
+            _monitorLoopRunning = false;
+            IsMonitorPolling = false;
+            if (!_main.IsConnected)
             {
-                break;
+                _monitor.Abort();
+                MonitorText = "Monitorowanie przerwane – brak połączenia.";
+            }
+
+            if (IsMonitoring && !_monitor.IsSwitchedOn)
+            {
+                IsMonitoring = false;
+            }
+        }
+    }
+
+    /// <summary>Bieżący poziom sygnału i stan modułu w karcie „Moduł komórkowy”.</summary>
+    private void ShowLiveStatus(GsmStatus status)
+    {
+        var stateDef = ParameterCatalog.DeviceState[DeviceStateIds.GsmState];
+        var signalDef = ParameterCatalog.DeviceState[DeviceStateIds.SignalLevel];
+        MonitorSignal = status.SignalLevel is { } sig ? $"{sig} CSQ" : "—";
+        MonitorState = status.State is { } st ? stateDef.OptionLabel(st) : "—";
+        ReplaceRow(ModemRows, signalDef.Name, MonitorSignal);
+        ReplaceRow(ModemRows, stateDef.Name, MonitorState);
+        SignalHistory.Add(Math.Clamp(status.SignalLevel ?? 0, 0, 31) / 31.0 * 60 + 2);
+        while (SignalHistory.Count > 60)
+        {
+            SignalHistory.RemoveAt(0);
+        }
+    }
+
+    private static void ReplaceRow(ObservableCollection<InfoRow> rows, string label, string value)
+    {
+        for (var i = 0; i < rows.Count; i++)
+        {
+            if (rows[i].Label == label)
+            {
+                rows[i] = rows[i] with { Value = value };
             }
         }
     }
 
     private void StopMonitor()
     {
-        _monitorCts?.Cancel();
-        _monitorCts = null;
+        _monitor.Abort();
         if (IsMonitoring)
         {
             IsMonitoring = false;
