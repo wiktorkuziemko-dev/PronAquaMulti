@@ -164,8 +164,9 @@
 
         <DataTemplate DataType="dlg:AboutDialogViewModel">
             <StackPanel Spacing="6" HorizontalAlignment="Center">
-                <Border Background="{StaticResource AccentBrush}" CornerRadius="12" Padding="0,22" Width="460">
-                    <Image Source="/Assets/pronal-logo-white.png" Height="60" />
+                <Border Background="White" BorderBrush="#E6E8EC" BorderThickness="1" CornerRadius="12" Padding="24,22" Width="460">
+                    <Image Source="/Assets/pronal-logo.png" Height="68" RenderOptions.BitmapInterpolationMode="HighQuality"
+                           AutomationProperties.Name="PRONAL – Producent Elektroniki Specjalnej" />
                 </Border>
                 <TextBlock Text="MultiRejestrator – konfigurator" FontSize="18" FontWeight="SemiBold" HorizontalAlignment="Center" Margin="0,10,0,0" />
                 <TextBlock Text="{Binding Version, StringFormat='Wersja {0} · protokół komunikacyjny 1'}" Classes="muted" HorizontalAlignment="Center" />
@@ -179,8 +180,10 @@
         <Grid RowDefinitions="58,1,Auto,*,Auto,30">
             <!-- Nagłówek: logo, dokument, połączenie -->
             <Grid ColumnDefinitions="236,Auto,*,Auto,Auto,Auto" Background="White">
-                <Border Background="{StaticResource AccentBrush}">
-                    <Image Source="/Assets/pronal-logo-white.png" Height="33" Margin="16,0" />
+                <!-- Logo PRONAL (czerwony napis, grafitowy znak) na białym tle; wersja bez podpisu dla czytelności -->
+                <Border Background="White" BorderBrush="#E3E6EB" BorderThickness="0,0,1,0">
+                    <Image Source="/Assets/pronal-logo-header.png" Height="36" Margin="16,0" HorizontalAlignment="Left"
+                           RenderOptions.BitmapInterpolationMode="HighQuality" AutomationProperties.Name="PRONAL" />
                 </Border>
                 <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="16,0">
                     <TextBlock Text="MultiRejestrator" FontSize="14" FontWeight="SemiBold" />

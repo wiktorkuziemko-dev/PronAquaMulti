@@ -25,6 +25,7 @@ komentarzem `// ZAŁOŻENIE:`.
 
 | Data | Decyzja | Uzasadnienie |
 | --- | --- | --- |
+| 2026-12-02 | Nowe logo z `zrodla/pronal_logo.svg` na białym tle (czerwony napis, grafitowy znak). W nagłówku wersja bez podpisu „Producent Elektroniki Specjalnej” – przy wysokości ok. 36 px podpis byłby nieczytelny; pełne logo w oknie „O programie”. Ikona programu: znak z globusem na białym tle z czerwoną ramką. | Prośba Zamawiającego o czytelniejsze logo. |
 | 2026-12-02 | Uwagi do v0.2.0 (`zrodla/Uwagi_z_testow_v0.2.0.txt`), wprowadzone w wersji 0.3: | |
 | | 1. Monitor sygnału GSM włączany przełącznikiem. Włączony: co 5 s ramka REQ_MONITOR_GSM, co 2 s REQ_DEVICE_STATE (Id 1, 3, 16), wyniki w osobnej kolumnie. Po wyłączeniu: bez REQ_MONITOR_GSM, odpytywanie co 2 s trwa, aż Id 16 = 0. | Uwaga 1; Id 16 z rev3907. |
 | | 2. Numer odbiorcy zawsze 2 znaki, edycja w trybie nadpisywania, domyślnie „0W”. | Uwaga 2. |
@@ -57,7 +58,7 @@ komentarzem `// ZAŁOŻENIE:`.
 | 2026-11-05 | Kod dostępu należy do konfiguracji; połączenie bez pytania używa kodu z bieżącej konfiguracji. Zmiana kodu w urządzeniu to osobna operacja; Id 2 nie jest wysyłany z konfiguracją. Domyślny kod dla nowej konfiguracji w pliku `.ini`. | 5.3, 5.4, 5.7. |
 | 2026-11-05 | Bez komendy RESET i bez aktualizacji firmware. | 1.2, 1.3. |
 | 2026-11-05 | Komunikacja: timeout 1 s, 3 s dla zapisu, bez ponawiania; HELLO co 5 s w bezczynności. | 2.6, 2.13. |
-| 2026-11-05 | Interfejs wg makiety „MultiRejestrator – makieta UI” zaakceptowanej 6.11.2026, z logo PRONAL na niebieskim tle. | Akceptacja Zamawiającego. |
+| 2026-11-05 | Interfejs wg makiety „MultiRejestrator – makieta UI” zaakceptowanej 6.11.2026 (logo – patrz wpis z 2026-12-02). | Akceptacja Zamawiającego. |
 | 2026-11-04 | Dokumenty źródłowe i ich transkrypcje przechowywane w repozytorium (`docs/`). | Jedno źródło prawdy. |
 | 2026-11-04 | Wydanie jako pojedynczy plik `.exe` (self-contained), budowany w GitHub Actions. | 1.7. |
 | 2026-11-04 | Interfejs: Avalonia 12 (Fluent), MVVM z CommunityToolkit.Mvvm. | Weryfikacja wyglądu poza Windows. |
