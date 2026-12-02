@@ -33,7 +33,8 @@ public sealed class SimulatedDevice
 
         SetState(DeviceStateIds.SignalLevel, "18");
         SetState(DeviceStateIds.GsmErrorCode, "0");
-        SetState(DeviceStateIds.GsmState, "3");
+        SetState(DeviceStateIds.GsmState, "1");
+        SetState(DeviceStateIds.GsmMonitorRemaining, "0");
         SetState(DeviceStateIds.Iccid, "89480000000000000000");
         SetState(DeviceStateIds.Imsi, "260010000000000");
         SetState(DeviceStateIds.Imei, "860000000000000");
@@ -81,7 +82,22 @@ public sealed class SimulatedDevice
     /// <summary>Po tylu zapytaniach SET_CONF urządzenie przestaje odpowiadać (symulacja zerwania w trakcie zapisu).</summary>
     public int? GoSilentAfterWrites { get; set; }
 
-    public bool GsmMonitorActive { get; private set; }
+    public bool GsmMonitorActive => DateTimeOffset.UtcNow < _monitorUntil;
+
+    /// <summary>Czas trwania trybu „Monitor GSM” po każdej ramce REQ_MONITOR_GSM.</summary>
+    public TimeSpan GsmMonitorDuration { get; set; } = TimeSpan.FromSeconds(30);
+
+    /// <summary>Raport na żądanie: moduł włącza się po opóźnieniu + tym czasie…</summary>
+    public TimeSpan ReportModuleStartAfter { get; set; } = TimeSpan.FromSeconds(3);
+
+    /// <summary>…i pracuje przez ten czas.</summary>
+    public TimeSpan ReportModuleRunTime { get; set; } = TimeSpan.FromSeconds(12);
+
+    /// <summary>Liczba dni pomiarowych w pamięci (Day Table Size, rev3907).</summary>
+    public uint DayTableSize { get; set; } = 30;
+
+    private DateTimeOffset _monitorUntil = DateTimeOffset.MinValue;
+    private DateTimeOffset? _reportStart;
 
     public int WriteFrameCount { get; private set; }
 
@@ -191,7 +207,7 @@ public sealed class SimulatedDevice
                 CommandType.GetTime => DeviceTime.Encode(Clock),
                 CommandType.SetTime => SetTime(request.Data),
                 CommandType.GetDeviceState => GetDeviceState(request.Data),
-                CommandType.ReportOnDemand => request.Data.Length == 2 ? U16(_nextReportId++) : null,
+                CommandType.ReportOnDemand => StartReport(request.Data),
                 CommandType.MonitorGsm => StartMonitor(),
                 CommandType.GetMeasureReport => MeasureReport(request.Data),
                 CommandType.GetMeasureCounters => GetBlocks(_measureCounters, request.Data),
@@ -295,12 +311,47 @@ public sealed class SimulatedDevice
 
     private byte[] StartMonitor()
     {
-        GsmMonitorActive = true;
+        _monitorUntil = DateTimeOffset.UtcNow + GsmMonitorDuration;
         return [];
+    }
+
+    private byte[]? StartReport(byte[] data)
+    {
+        if (data.Length != 2)
+        {
+            return null;
+        }
+
+        _reportStart = DateTimeOffset.UtcNow + TimeSpan.FromSeconds(BinaryPrimitives.ReadUInt16LittleEndian(data));
+        return U16(_nextReportId++);
+    }
+
+    /// <summary>Stan modułu: włączony w trybie Monitor GSM albo w trakcie wysyłania raportu na żądanie.</summary>
+    private string ModuleState()
+    {
+        var now = DateTimeOffset.UtcNow;
+        if (now < _monitorUntil)
+        {
+            return "3";
+        }
+
+        if (_reportStart is { } start)
+        {
+            var on = start + ReportModuleStartAfter;
+            if (now >= on && now < on + ReportModuleRunTime)
+            {
+                return now < on + TimeSpan.FromSeconds(2) ? "2" : "3";
+            }
+        }
+
+        return "1";
     }
 
     private byte[] GetDeviceState(byte[] request)
     {
+        SetState(DeviceStateIds.GsmState, ModuleState());
+        var remaining = Math.Max(0, (int)Math.Ceiling((_monitorUntil - DateTimeOffset.UtcNow).TotalSeconds));
+        SetState(DeviceStateIds.GsmMonitorRemaining, remaining.ToString(System.Globalization.CultureInfo.InvariantCulture));
         if (GsmMonitorActive)
         {
             var csq = ParameterCodec.TryGetNumber(ParameterCodec.Decode(ParameterCatalog.DeviceState[DeviceStateIds.SignalLevel], _state[DeviceStateIds.SignalLevel])) ?? 18;
@@ -318,6 +369,12 @@ public sealed class SimulatedDevice
     {
         var (dayIndex, startMinute) = MeasureReportSection.DecodeRequest(data);
         var dayStart = new DateTimeOffset(2026, 1, 1, 0, 0, 0, TimeSpan.Zero).AddDays(dayIndex);
+        const uint perDay = 1440 / 15;
+        if (dayIndex >= DayTableSize)
+        {
+            // ZAŁOŻENIE symulatora: indeks spoza tablicy dni – sekcja bez raportów.
+            return new MeasureReportSection(DayTableSize, dayIndex, 0, dayStart, InputType.Inactive, 1, []).Encode();
+        }
         var result = new List<byte>();
         var config = ReadConfiguration();
         var sections = 0;
@@ -342,13 +399,13 @@ public sealed class SimulatedDevice
                 });
             }
 
-            result.AddRange(new MeasureReportSection(dayIndex, 1440, dayStart, type, (byte)(ch + 1), records).Encode());
+            result.AddRange(new MeasureReportSection(DayTableSize, dayIndex, perDay, dayStart, type, (byte)(ch + 1), records).Encode());
             sections++;
         }
 
         if (sections == 0)
         {
-            result.AddRange(new MeasureReportSection(dayIndex, 0, dayStart, InputType.Inactive, 1, []).Encode());
+            result.AddRange(new MeasureReportSection(DayTableSize, dayIndex, 0, dayStart, InputType.Inactive, 1, []).Encode());
         }
 
         return result.ToArray();

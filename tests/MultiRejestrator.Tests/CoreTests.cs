@@ -12,12 +12,13 @@ public class CoreTests
     [Fact]
     public void Catalog_contains_all_parameters()
     {
-        Assert.Equal(29 + (8 * 61), Catalog.All.Count);
-        Assert.True(Catalog.Contains(8061));
+        Assert.Equal(29 + (8 * 62), Catalog.All.Count);
+        Assert.True(Catalog.Contains(8062));
+        Assert.Equal(InputGroup.Pulse, Catalog[1062].InputGroup); // rev3907
         Assert.Equal("Typ wejścia", Catalog[3001].Name);
         Assert.Contains("kanału 3", Catalog[3001].FullName);
         Assert.Equal("mV", Catalog[1013].Unit);
-        Assert.Equal(15, ParameterCatalog.DeviceState.All.Count);
+        Assert.Equal(16, ParameterCatalog.DeviceState.All.Count);
     }
 
     [Fact]
@@ -38,6 +39,9 @@ public class CoreTests
         Assert.Equal("0W", ParameterCodec.Decode(recv, [0x57, 0x30]));
         Assert.Equal("W", ParameterCodec.Decode(recv, ParameterCodec.Encode(recv, "W")));
         Assert.NotNull(ParameterCodec.Validate(recv, "ABC"));
+        Assert.NotNull(ParameterCodec.Validate(recv, "W"));   // zawsze 2 znaki (uwaga 2 do v0.2.0)
+        Assert.Equal(EditKind.FixedText, recv.EditKind);
+        Assert.Equal("0W", Configuration.CreateDefault("000000")[3]);
         Assert.NotNull(ParameterCodec.Validate(Catalog[29], "Zakład"));
         Assert.Null(ParameterCodec.Validate(Catalog[29], "Zaklad"));
         Assert.NotNull(ParameterCodec.Validate(Catalog[6], "12a4"));
@@ -92,7 +96,9 @@ public class CoreTests
     public void Required_fields_are_reported_when_empty()
     {
         var config = Configuration.CreateDefault("000000");
-        Assert.Equal(new ushort[] { 3, 7, 16, 17 }, ConfigurationValidator.MissingRequired(config).Select(p => p.Id));
+        Assert.Equal(new ushort[] { 7, 16, 17 }, ConfigurationValidator.MissingRequired(config).Select(p => p.Id)); // Id 3 ma domyślnie „0W”
+        config[3] = string.Empty;
+        Assert.Contains(ConfigurationValidator.MissingRequired(config), p => p.Id == 3);
         config[3] = "0W";
         config[7] = "internet";
         config[16] = "10.0.0.1:5000";

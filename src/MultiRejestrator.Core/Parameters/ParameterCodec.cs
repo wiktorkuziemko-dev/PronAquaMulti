@@ -103,6 +103,7 @@ public static class ParameterCodec
 
                 return LengthError(def, text);
             case EditKind.Text:
+            case EditKind.FixedText:
                 if (text.Any(c => c < 0x20 || c > 0x7E))
                 {
                     return "Dozwolone są tylko znaki ASCII – bez polskich liter.";

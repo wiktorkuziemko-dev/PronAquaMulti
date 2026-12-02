@@ -107,9 +107,12 @@ public class ProtocolTests
     [Fact]
     public void Measure_report_section_round_trips()
     {
-        var section = new MeasureReportSection(3, 1440, DateTimeOffset.FromUnixTimeSeconds(1_770_000_000), InputType.Analog4To20mA, 3,
+        var section = new MeasureReportSection(30, 3, 1440, DateTimeOffset.FromUnixTimeSeconds(1_770_000_000), InputType.Analog4To20mA, 3,
             [new AnalogRecord(15, 1, 120, -5, 300, 150), new AnalogRecord(30, 0, 99, 1, 2, 3)]);
-        var decoded = Assert.Single(MeasureReportSection.DecodeResponse(section.Encode()));
+        var bytes = section.Encode();
+        Assert.Equal(22 + (2 * 11), bytes.Length); // nagłówek rev3907: 22 B
+        var decoded = Assert.Single(MeasureReportSection.DecodeResponse(bytes));
+        Assert.Equal(30u, decoded.DayTableSize);
         Assert.Equal(3u, decoded.DayIndex);
         Assert.Equal(InputType.Analog4To20mA, decoded.InputType);
         Assert.Equal(section.Records, decoded.Records);

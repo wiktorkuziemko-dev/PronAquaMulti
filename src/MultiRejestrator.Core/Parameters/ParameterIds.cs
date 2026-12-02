@@ -66,4 +66,7 @@ public static class DeviceStateIds
     public const ushort RegulatedVoltage = 13;
     public const ushort Tamper = 14;
     public const ushort Temperature = 15;
+
+    /// <summary>Czas do wyłączenia trybu „Monitor GSM” [s] (rev3907).</summary>
+    public const ushort GsmMonitorRemaining = 16;
 }

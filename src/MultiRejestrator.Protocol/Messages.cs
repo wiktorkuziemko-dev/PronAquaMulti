@@ -118,8 +118,11 @@ public sealed record BinaryRecord(ushort MinuteOfDay, byte State) : MeasureRecor
 
 public sealed record AnalogRecord(ushort MinuteOfDay, byte StabilizationStatus, short StabilizationTimeMs, short Min, short Max, short Mean) : MeasureRecord(MinuteOfDay);
 
-/// <summary>Jedna sekcja odpowiedzi RE_REQ_GET_MEASURE_REPORT: nagłówek 18 B i bloki raportów kanału.</summary>
+/// <summary>
+/// Jedna sekcja odpowiedzi RE_REQ_GET_MEASURE_REPORT (rev3907): nagłówek 22 B i bloki raportów kanału.
+/// </summary>
 public sealed record MeasureReportSection(
+    uint DayTableSize,
     uint DayIndex,
     uint DayBufferSize,
     DateTimeOffset DayStart,
@@ -127,7 +130,9 @@ public sealed record MeasureReportSection(
     byte ChannelNumber,
     IReadOnlyList<MeasureRecord> Records)
 {
-    public const int HeaderLength = 18;
+    // ZAŁOŻENIE: nagłówek 22 B (Day Table Size + Day Index + Day Buff Size + Time + Input type + Channel Nb
+    // + Report Number). Oryginał rev3907 podaje SUMA = 18 B, co nie uwzględnia dodanego pola Day Table Size.
+    public const int HeaderLength = 22;
 
     public static int RecordLength(InputType type) => type switch
     {
@@ -160,12 +165,13 @@ public sealed record MeasureReportSection(
         var length = RecordLength(InputType);
         var data = new byte[HeaderLength + (Records.Count * length)];
         var span = data.AsSpan();
-        BinaryPrimitives.WriteUInt32LittleEndian(span, DayIndex);
-        BinaryPrimitives.WriteUInt32LittleEndian(span[4..], DayBufferSize);
-        BinaryPrimitives.WriteUInt32LittleEndian(span[8..], (uint)DayStart.ToUnixTimeSeconds());
-        span[12] = (byte)InputType;
-        span[13] = ChannelNumber;
-        BinaryPrimitives.WriteUInt32LittleEndian(span[14..], (uint)Records.Count);
+        BinaryPrimitives.WriteUInt32LittleEndian(span, DayTableSize);
+        BinaryPrimitives.WriteUInt32LittleEndian(span[4..], DayIndex);
+        BinaryPrimitives.WriteUInt32LittleEndian(span[8..], DayBufferSize);
+        BinaryPrimitives.WriteUInt32LittleEndian(span[12..], (uint)DayStart.ToUnixTimeSeconds());
+        span[16] = (byte)InputType;
+        span[17] = ChannelNumber;
+        BinaryPrimitives.WriteUInt32LittleEndian(span[18..], (uint)Records.Count);
         var offset = HeaderLength;
         foreach (var record in Records)
         {
@@ -208,12 +214,13 @@ public sealed record MeasureReportSection(
             }
 
             var h = data[offset..];
-            var dayIndex = BinaryPrimitives.ReadUInt32LittleEndian(h);
-            var bufferSize = BinaryPrimitives.ReadUInt32LittleEndian(h[4..]);
-            var time = DateTimeOffset.FromUnixTimeSeconds(BinaryPrimitives.ReadUInt32LittleEndian(h[8..]));
-            var type = (InputType)h[12];
-            var channel = h[13];
-            var count = BinaryPrimitives.ReadUInt32LittleEndian(h[14..]);
+            var tableSize = BinaryPrimitives.ReadUInt32LittleEndian(h);
+            var dayIndex = BinaryPrimitives.ReadUInt32LittleEndian(h[4..]);
+            var bufferSize = BinaryPrimitives.ReadUInt32LittleEndian(h[8..]);
+            var time = DateTimeOffset.FromUnixTimeSeconds(BinaryPrimitives.ReadUInt32LittleEndian(h[12..]));
+            var type = (InputType)h[16];
+            var channel = h[17];
+            var count = BinaryPrimitives.ReadUInt32LittleEndian(h[18..]);
             offset += HeaderLength;
 
             var length = RecordLength(type);
@@ -241,7 +248,7 @@ public sealed record MeasureReportSection(
                 offset += length;
             }
 
-            sections.Add(new MeasureReportSection(dayIndex, bufferSize, time, type, channel, records));
+            sections.Add(new MeasureReportSection(tableSize, dayIndex, bufferSize, time, type, channel, records));
         }
         while (offset < data.Length);
 

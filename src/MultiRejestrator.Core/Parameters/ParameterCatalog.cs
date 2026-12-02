@@ -102,6 +102,7 @@ public sealed class ParameterCatalog
             "enum" => EditKind.Enum,
             "bitmask" => EditKind.Bitmask,
             "text" => EditKind.Text,
+            "fixedtext" => EditKind.FixedText,
             "digits" => EditKind.Digits,
             "bcd" => EditKind.Bcd,
             "hex" => EditKind.Hex,

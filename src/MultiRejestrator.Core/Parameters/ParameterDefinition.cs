@@ -26,6 +26,9 @@ public enum EditKind
     Duration,
     Millivolts,
 
+    /// <summary>Tekst ASCII o stałej długości, edytowany w trybie nadpisywania (Id 3, uwaga 2 do v0.2.0).</summary>
+    FixedText,
+
     /// <summary>Liczba z przecinkiem: wartość w programie = wartość w ramce × <see cref="ParameterDefinition.Scale"/>.</summary>
     Decimal,
 }

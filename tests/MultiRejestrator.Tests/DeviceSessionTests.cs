@@ -67,7 +67,7 @@ public sealed class DeviceSessionTests : IAsyncLifetime
         Assert.Empty(result.MissingIds);
         Assert.Equal("12345678", result.Configuration[1]);
         Assert.Equal("5", result.Configuration[3001]);
-        Assert.Equal(52, progress.Last().Total);
+        Assert.Equal(53, progress.Last().Total); // 525 parametrów po 10 (rev3907)
     }
 
     [Fact]
@@ -118,15 +118,18 @@ public sealed class DeviceSessionTests : IAsyncLifetime
     {
         var session = await Connect();
         var state = await session.ReadDeviceStateAsync();
-        Assert.Equal(15, state.Count);
+        Assert.Equal(16, state.Count);
         Assert.Equal("3580", state[DeviceStateIds.BatteryVoltage]);
         Assert.Equal("89480000000000000000", state[DeviceStateIds.Iccid]);
 
+        Assert.Equal(1, (await session.ReadGsmStatusAsync(includeMonitorRemaining: true)).State); // moduł wyłączony
         await session.StartGsmMonitorAsync();
         Assert.True(_device.GsmMonitorActive);
-        var gsm = await session.ReadGsmStatusAsync();
+        var gsm = await session.ReadGsmStatusAsync(includeMonitorRemaining: true);
         Assert.Equal(3, gsm.State);
         Assert.InRange(gsm.SignalLevel!.Value, 0, 31);
+        Assert.InRange(gsm.MonitorRemaining!.Value, 1, 30);
+        Assert.Null((await session.ReadGsmStatusAsync(includeMonitorRemaining: false)).MonitorRemaining);
 
         Assert.Equal(1, await session.RequestReportAsync(10));
     }
@@ -178,6 +181,8 @@ public sealed class DeviceSessionTests : IAsyncLifetime
 
         Assert.Equal(3, day.Channels.Count);
         Assert.All(day.Channels, c => Assert.Equal(96, c.Records.Count));
+        Assert.Equal(30u, day.DayTableSize);
+        Assert.Equal(96u, day.DayBufferSize);
         Assert.Equal(new DateTimeOffset(2026, 1, 5, 0, 0, 0, TimeSpan.Zero), day.DayStart);
     }
 

@@ -31,10 +31,11 @@ public sealed class PartialWriteException : Exception
 
 public sealed record ConfigurationReadResult(Configuration Configuration, IReadOnlyList<ushort> MissingIds);
 
-public sealed record GsmStatus(long? SignalLevel, long? State);
+/// <param name="MonitorRemaining">Czas do wyłączenia trybu „Monitor GSM” [s] (Id 16, rev3907); <c>null</c>, gdy nie pytano.</param>
+public sealed record GsmStatus(long? SignalLevel, long? State, long? MonitorRemaining = null);
 
 /// <summary>Dane pomiarowe jednego dnia, zebrane z kolejnych ramek Measure Report.</summary>
-public sealed record MeasureDay(uint DayIndex, DateTimeOffset? DayStart, uint DayBufferSize, IReadOnlyList<MeasureChannelData> Channels)
+public sealed record MeasureDay(uint DayTableSize, uint DayIndex, DateTimeOffset? DayStart, uint DayBufferSize, IReadOnlyList<MeasureChannelData> Channels)
 {
     public int RecordCount => Channels.Sum(c => c.Records.Count);
 }
@@ -233,24 +234,28 @@ public sealed class DeviceSession : IAsyncDisposable
     public Task StartGsmMonitorAsync(CancellationToken ct = default) => Client.StartGsmMonitorAsync(ct);
 
     /// <summary>
-    /// Odczyt w trybie monitorowania (odpowiedź 6.1.13): stan modułu i poziom sygnału.
-    /// ZAŁOŻENIE: odpytywanie ramką Device State (Id 1 i 3) – Protokół nie opisuje osobnej ramki.
+    /// Odczyt ramką Device State poziomu sygnału, stanu modułu i – opcjonalnie – czasu do końca trybu
+    /// „Monitor GSM” (uwagi 1 i 4 do v0.2.0).
     /// </summary>
-    public async Task<GsmStatus> ReadGsmStatusAsync(CancellationToken ct = default)
+    public async Task<GsmStatus> ReadGsmStatusAsync(bool includeMonitorRemaining, CancellationToken ct = default)
     {
-        var blocks = await Client.GetDeviceStateAsync([DeviceStateIds.SignalLevel, DeviceStateIds.GsmState], ct).ConfigureAwait(false);
+        ushort[] ids = includeMonitorRemaining
+            ? [DeviceStateIds.SignalLevel, DeviceStateIds.GsmState, DeviceStateIds.GsmMonitorRemaining]
+            : [DeviceStateIds.SignalLevel, DeviceStateIds.GsmState];
+        var blocks = await Client.GetDeviceStateAsync(ids, ct).ConfigureAwait(false);
         var catalog = ParameterCatalog.DeviceState;
         long? Get(ushort id) => blocks.FirstOrDefault(b => b.Id == id) is { } b ? ParameterCodec.TryGetNumber(ParameterCodec.Decode(catalog[id], b.Value)) : null;
-        return new GsmStatus(Get(DeviceStateIds.SignalLevel), Get(DeviceStateIds.GsmState));
+        return new GsmStatus(Get(DeviceStateIds.SignalLevel), Get(DeviceStateIds.GsmState),
+            includeMonitorRemaining ? Get(DeviceStateIds.GsmMonitorRemaining) : null);
     }
 
     public Task<ushort> RequestReportAsync(ushort delaySeconds, CancellationToken ct = default) =>
         Client.RequestReportOnDemandAsync(delaySeconds, ct);
 
     /// <summary>
-    /// Pobiera dane pomiarowe jednego dnia kolejnymi ramkami Measure Report.
-    /// ZAŁOŻENIE: kolejna ramka zaczyna od minuty następnej po ostatniej otrzymanej; koniec, gdy brak
-    /// raportów albo minuta ≥ 1439 (Protokół rev3892 nie opisuje końca danych – docs/decyzje.md).
+    /// Pobiera dane pomiarowe jednego dnia (indeks w tablicy dni: 0 … Day Table Size − 1) kolejnymi ramkami
+    /// Measure Report. ZAŁOŻENIE: kolejna ramka zaczyna od minuty następnej po ostatniej otrzymanej; koniec,
+    /// gdy każdy kanał ma Day Buff Size raportów, brak raportów albo minuta ≥ 1439 (docs/decyzje.md).
     /// </summary>
     public async Task<MeasureDay> ReadMeasureDayAsync(uint dayIndex, IProgress<OperationProgress>? progress, CancellationToken ct = default)
     {
@@ -258,6 +263,7 @@ public sealed class DeviceSession : IAsyncDisposable
         var channels = new SortedDictionary<byte, (InputType Type, List<MeasureRecord> Records)>();
         DateTimeOffset? dayStart = null;
         uint bufferSize = 0;
+        uint tableSize = 0;
         var start = 0;
         while (start < minutesPerDay)
         {
@@ -269,6 +275,7 @@ public sealed class DeviceSession : IAsyncDisposable
             {
                 dayStart ??= s.DayStart;
                 bufferSize = s.DayBufferSize;
+                tableSize = s.DayTableSize;
                 if (!channels.TryGetValue(s.ChannelNumber, out var data))
                 {
                     data = (s.InputType, new List<MeasureRecord>());
@@ -287,11 +294,16 @@ public sealed class DeviceSession : IAsyncDisposable
                 break;
             }
 
+            if (bufferSize > 0 && channels.Count > 0 && channels.Values.All(c => c.Records.Count >= bufferSize))
+            {
+                break;
+            }
+
             start = last + 1;
         }
 
         progress?.Report(new OperationProgress(minutesPerDay, minutesPerDay, "Odczyt zakończony"));
-        return new MeasureDay(dayIndex, dayStart, bufferSize,
+        return new MeasureDay(tableSize, dayIndex, dayStart, bufferSize,
             channels.Select(kv => new MeasureChannelData(kv.Key, kv.Value.Type, kv.Value.Records)).ToList());
     }
 
