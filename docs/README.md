@@ -4,12 +4,12 @@
 | --- | --- |
 | [`zrodla/`](zrodla/) | Oryginały dokumentów (DOCX, PDF). **Rozstrzygają w razie rozbieżności.** |
 | [`specyfikacja/zalozenia.md`](specyfikacja/zalozenia.md) | Założenia programu – transkrypcja do Markdown. |
-| [`specyfikacja/protokol.md`](specyfikacja/protokol.md) | Protokół komunikacyjny rev3892 – transkrypcja z tabelami, zestawienie komend. |
+| [`specyfikacja/protokol.md`](specyfikacja/protokol.md) | Protokół komunikacyjny rev3907 – transkrypcja z tabelami, zestawienie komend. |
 | [`specyfikacja/odpowiedzi.md`](specyfikacja/odpowiedzi.md) | Pytania do specyfikacji z odpowiedziami INTSOL i Zamawiającego (5.11.2026). |
 | [`specyfikacja/stan-urzadzenia.csv`](specyfikacja/stan-urzadzenia.csv) | Parametry ramki Device State (0x0015) jako dane. |
 | [`specyfikacja/liczniki-pomiarowe.csv`](specyfikacja/liczniki-pomiarowe.csv), [`specyfikacja/liczniki-urzadzenia.csv`](specyfikacja/liczniki-urzadzenia.csv) | Liczniki z ramek Measure Counters i Device Counters jako dane. |
 | [`zrodla/Uwagi_z_testow_2026-11-10.txt`](zrodla/Uwagi_z_testow_2026-11-10.txt) | Uwagi Zamawiającego po pierwszych testach – sposób wprowadzenia w `decyzje.md`. |
-| [`specyfikacja/parametry.csv`](specyfikacja/parametry.csv) | Wszystkie parametry konfiguracyjne jako dane (90 definicji = 517 parametrów). |
+| [`specyfikacja/parametry.csv`](specyfikacja/parametry.csv) | Wszystkie parametry konfiguracyjne jako dane (91 definicji = 525 parametrów). |
 | [`decyzje.md`](decyzje.md) | Rejestr decyzji projektowych. |
 
 Transkrypcje służą do szybkiego przeszukiwania i cytowania. Treść merytoryczną zmienia tylko autor
@@ -30,7 +30,7 @@ Separator `;`, kodowanie UTF-8. Jeden wiersz na definicję parametru.
 | `kanal` | `tak` – parametr powtarzany dla 8 kanałów. |
 | `rozmiar_B` | Rozmiar pola Value w bajtach. |
 | `typ` | Kodowanie w ramce: `u8`, `u16`, `i16`, `u32` (little endian), `ascii` (tekst o stałej długości, dopełniany 0x00), `bytes` (surowe bajty). |
-| `edycja` | Sposób edycji i walidacji: `number`, `enum`, `bitmask`, `text`, `digits` (tylko cyfry), `bcd` (8 cyfr BCD), `hex` (bajty jako znaki hex), `decimal` (liczba z przecinkiem – patrz `skala`). |
+| `edycja` | Sposób edycji i walidacji: `number`, `enum`, `bitmask`, `text`, `digits` (tylko cyfry), `bcd` (8 cyfr BCD), `hex` (bajty jako znaki hex), `decimal` (liczba z przecinkiem – patrz `skala`), `fixedtext` (tekst o stałej długości edytowany w trybie nadpisywania). |
 | `nazwa`, `jednostka` | Z Protokołu (z poprawkami potwierdzonymi przez INTSOL). |
 | `wartosci` | Lista dozwolonych wartości `kod=opis`, rozdzielona `; `. Dla `bitmask` – bity. |
 | `grupa_wejscia` | Dla parametrów kanału: przy jakim typie wejścia (Id 1001) parametr ma znaczenie. |

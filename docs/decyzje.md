@@ -5,25 +5,32 @@ z [`specyfikacja/odpowiedzi.md`](specyfikacja/odpowiedzi.md).
 
 ## Założenia wykonawcy (do potwierdzenia)
 
-Luki w Protokole rev3892, dla których przyjęto rozwiązanie robocze. W kodzie oznaczone
+Luki w Protokole rev3907, dla których przyjęto rozwiązanie robocze. W kodzie oznaczone
 komentarzem `// ZAŁOŻENIE:`.
 
 | Temat | Przyjęte rozwiązanie |
 | --- | --- |
-| Bufor zdarzeń (pkt 13 Założeń) | Protokół (rev3871, rev3892) nie ma ramki bufora zdarzeń. Widok „Zdarzenia” z makiety zastąpiono widokiem „Dane pomiarowe” opartym na ramce Measure Report (0x0018). Do wyjaśnienia, czy to ta sama funkcja. |
-| Measure Report – kanały | Zapytanie nie zawiera numeru kanału. Odpowiedź jest dekodowana jako ciąg sekcji (nagłówek 18 B + bloki), dopóki starcza danych – obsługuje zarówno jeden, jak i kilka kanałów w ramce. |
-| Measure Report – koniec danych | Program pobiera kolejne porcje od minuty następnej po ostatnio otrzymanej, aż odpowiedź nie zawiera bloków albo minuta przekroczy 1439. |
-| Measure Report – pole Day Index w odpowiedzi | Traktowane jako unsigned long (4 B) – numer indeksu dnia (opis w oryginale jest skopiowany z innej ramki). |
-| Monitor GSM | Start ramką 0x0017, potem co 2 s Device State (Id 1, 3). Protokół nie ma ramki zatrzymania – wyłączenie monitora w programie kończy tylko odpytywanie. |
+| Bufor zdarzeń (pkt 13 Założeń) | Protokół (do rev3907) nie ma ramki bufora zdarzeń. Widok „Zdarzenia” z makiety zastąpiono widokiem „Dane pomiarowe” opartym na ramce Measure Report (0x0018). Do wyjaśnienia, czy to ta sama funkcja. |
+| Measure Report – kanały | Zapytanie nie zawiera numeru kanału. Odpowiedź jest dekodowana jako ciąg sekcji (nagłówek 22 B + bloki), dopóki starcza danych – obsługuje zarówno jeden, jak i kilka kanałów w ramce. |
+| Measure Report – nagłówek (rev3907) | Oryginał podaje SUMA = 18 B, ale po dodaniu Day Table Size pola sumują się do 22 B – przyjęto 22 B. Day Table Size i Day Index opisane jako „unsigned short” przy rozmiarze 4 B – czytane jako 4 B. |
+| Measure Report – koniec danych | Program pobiera kolejne porcje od minuty następnej po ostatnio otrzymanej, aż zbierze Day Buff Size raportów każdego kanału, odpowiedź nie zawiera bloków albo minuta przekroczy 1439. |
+| Monitor GSM | Rozwiązane uwagą 1 do v0.2.0 i parametrem stanu Id 16 (rev3907) – patrz decyzja z 2026-12-02. |
 | Odczyt pamięci (6.1.14) | Brak ramki w Protokole. Funkcja w interfejsie widoczna jako niedostępna. |
 | Stan wejść/wyjść, operator, tryb pracy (6.1.5, 6.1.10) | Brak w ramce Device State. Nie są wyświetlane. Liczniki (6.1.11) są dostępne od rev3892 – ramki Device Counters i Measure Counters. |
 | Zapis liczników (0x001A, 0x001C) | Program pozwala zmienić wartości liczników i zapisuje je po potwierdzeniu, tak jak konfigurację. Protokół nie opisuje ograniczeń zapisu. |
+| Id 1062 (rev3907) | „Flaga wykorzystania trybu izolowanego” – przyjęto wartości 0 = nie, 1 = tak; jednostka [ms] w oryginale uznana za błąd. Pole w grupie wejścia impulsowego. |
 | Device State Id 3 | W oryginale „unsigned short” przy Size 1 – wartości liczbowe dekodowane zawsze według pola Size z bloku. |
 
 ## Decyzje
 
 | Data | Decyzja | Uzasadnienie |
 | --- | --- | --- |
+| 2026-12-02 | Uwagi do v0.2.0 (`zrodla/Uwagi_z_testow_v0.2.0.txt`), wprowadzone w wersji 0.3: | |
+| | 1. Monitor sygnału GSM włączany przełącznikiem. Włączony: co 5 s ramka REQ_MONITOR_GSM, co 2 s REQ_DEVICE_STATE (Id 1, 3, 16), wyniki w osobnej kolumnie. Po wyłączeniu: bez REQ_MONITOR_GSM, odpytywanie co 2 s trwa, aż Id 16 = 0. | Uwaga 1; Id 16 z rev3907. |
+| | 2. Numer odbiorcy zawsze 2 znaki, edycja w trybie nadpisywania, domyślnie „0W”. | Uwaga 2. |
+| | 3. Sekcja „Raport na żądanie” bezpośrednio pod „Moduł komórkowy”. | Uwaga 3. |
+| | 4. „Monitoruj stan” przy „Wyślij raport”: po wysłaniu rozkazu odpytywanie co 3 s (Id 1, 3) z podglądem w „Moduł komórkowy”; koniec, gdy stan wróci do „wyłączony” po włączeniu, albo po 60 s bez włączenia, albo po 120 s bez ponownego wyłączenia. Po zakończeniu pole jest odznaczane. | Uwaga 4. |
+| 2026-12-02 | Protokół rev3907: Id 1062 w grupie wejścia impulsowego, Id 16 stanu urządzenia, nowy nagłówek Measure Report; w widoku „Dane pomiarowe” wybór dnia z zakresu 0 … Day Table Size − 1. | Zmiany w rev3907. |
 | 2026-11-25 | Uwagi z testów z 10.11.2026 (`zrodla/Uwagi_z_testow_2026-11-10.txt`), wprowadzone w wersji 0.2: | |
 | | 1. Poziom przełączania wejścia binarnego (Id 1006) wpisywany w V z jedną cyfrą po przecinku; w ramce nadal krok 100 mV. | Uwaga 1. |
 | | 2. Przycisk „Rozłącz” zielony. | Uwaga 2. |

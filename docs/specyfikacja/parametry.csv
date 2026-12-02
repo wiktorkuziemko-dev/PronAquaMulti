@@ -1,7 +1,7 @@
 id;kanal;rozmiar_B;typ;edycja;nazwa;jednostka;wartosci;grupa_wejscia;sekcja;min;max;domyslna;skala;wymagany;kolejnosc_bajtow;uwagi
 1;nie;4;u32;bcd;Numer seryjny urządzenia;;;;ogolne;0;99999999;00000000;;nie;;Wyświetlany i wpisywany jako 8 cyfr BCD (little endian)
 2;nie;6;ascii;text;Kod dostępu;;;;ogolne;6;6;(z ustawień programu);;nie;;"Dowolne znaki ASCII, dokładnie 6; fabrycznie 000000. Nie jest wysyłany z konfiguracją – osobna operacja zmiany kodu"
-3;nie;2;ascii;text;Numer odbiorcy;;;;ogolne;0;2;;;tak;odwrotna;"2 znaki ASCII; w transmisji w odwrotnej kolejności: „0W” → 0x57 0x30 (uwaga 5 z 10.11.2026)"
+3;nie;2;ascii;fixedtext;Numer odbiorcy;;;;ogolne;2;2;0W;;tak;odwrotna;"Zawsze 2 znaki ASCII, edycja w trybie nadpisywania, domyślnie „0W” (uwaga 2 do v0.2.0); w transmisji odwrotna kolejność: „0W” → 0x57 0x30"
 4;nie;1;ascii;text;Rodzaj anteny;;;;ogolne;0;1;;;nie;;Jeden widzialny znak ASCII
 5;nie;1;u8;enum;Wybór modułu i tryb jego pracy;;"0=Brak; 1=SIM7080G CAT-M1; 2=SIM7080G NB; 3=SIM7080G CAT-M1+NB; 4=BG770A-GL CAT-M1; 5=BG770A-GL NB; 6=BG770A-GL CAT-M1+NB; 7=SIM7082G CAT-M1; 8=SIM7082G NB; 9=SIM7082G CAT-M1+NB";;modem;0;255;0;;nie;;
 6;nie;4;ascii;digits;Kod PIN;;;;modem;4;4;1234;;nie;;Tylko cyfry ASCII
@@ -89,3 +89,4 @@ id;kanal;rozmiar_B;typ;edycja;nazwa;jednostka;wartosci;grupa_wejscia;sekcja;min;
 1059;tak;1;u8;enum;Kierunek sygnalizacji alarmu 2 dla wejścia analogowego 4–20 mA kanału N;;"0=przy narastaniu; 1=przy opadaniu";analog_4_20mA;kanal;0;255;0;;nie;;
 1060;tak;1;u8;enum;Kierunek sygnalizacji alarmu 3 dla wejścia analogowego 4–20 mA kanału N;;"0=przy narastaniu; 1=przy opadaniu";analog_4_20mA;kanal;0;255;0;;nie;;
 1061;tak;1;u8;enum;Kierunek sygnalizacji alarmu 4 dla wejścia analogowego 4–20 mA kanału N;;"0=przy narastaniu; 1=przy opadaniu";analog_4_20mA;kanal;0;255;0;;nie;;
+1062;tak;1;u8;enum;Flaga wykorzystania trybu izolowanego dla wejścia impulsowego kanału N;;"0=nie; 1=tak";impulsowe;kanal;0;1;0;;nie;;"Nowy w rev3907. ZAŁOŻENIE: flaga 0/1; jednostka [ms] z oryginału pominięta jako błąd"

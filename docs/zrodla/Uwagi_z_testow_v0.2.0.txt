@@ -1,0 +1,11 @@
+Uwagi do v. 0.2.0.
+
+1. Włączanie / wyłączanie "Monitorowania sygnału GSM (co 2 s)" powinno się odbywać za pomocą 2-stanowego włącznika. W stanie włączenia monitorowania sygnału GSM program powinien co 5 sekund wysyłać ramkę włączającą to monitorowanie i co 2 sekundy odpytywać ramką REQ_DEVICE_STATE o parametry "Poziom sygnału GSM", "Stan modułu GSM" i "Czas jaki pozostał do końca trybu monitora GSM" i wyświetlać je w odrębnej kolumnie. Po wyłączeniu trybu monitorowania sygnału GSM przez użytkownika, program powinien przestać wysyłać ramkę włączającą to monitorowanie, ale nadal wysyłać ramkę REQ_DEVICE_STATE odpytując o wcześniejsze parametry aż do momentu, kiedy parametr "Czas jaki pozostał do końca trybu monitora GSM" osiągnie wartość 0.
+
+2. Pole "Numer odbiorcy *" zrobić tak, żeby zawsze w nim musiały być 2 znaki - zmiana ma polegać na nadpisywaniu. Domyślnie powinno być w nim "0W".
+
+3. Sekcja "Raport na żądanie" powinna być bezpośrednio pod sekcją "Moduł komórkowy"
+
+4. Obok przycisku "Wyślij raport" w sekcji "Raport na żądanie" dodać fiszkę "Monitoruj stan" - jeśli przy wciśnięciu przycisku "Wyślij raport" będzie ona zaznaczona, to po wysłaniu wysyłaniu rozkazu wysłania Raportu na żądanie, program powinien zacząć odpytywać urządzenie co 3 sekundy ramką REQ_DEVICE_STATE o parametry "Poziom sygnału GSM", "Stan modułu GSM" i wyświetlać te parametry na bieżąco w sekcji "Moduł komórkowy". Najpierw program powinien czekać, aż "Stan modułu GSM" zmieni się z "Wyłączony" na inny, potem czekać aż "Stan modułu GSM" zmieni się ponownie na "Wyłączony". Wtedy program powinien przestać odpytywać urządzenie ramką REQ_DEVICE_STATE i skasować fiszkę "Monitoruj stan". Jeśli po wysłaniu rozkazu wysłania "Raportu na żądanie" jest zaznaczona fiszka "Monitoruj stan" i przez 60 sekund stan modułu będzie ciągle miał wartość "Wyłączony", to program powinien przestać odpytywać urządzenie ramką REQ_DEVICE_STATE i skasować fiszkę "Monitoruj stan".
+Jeśli po wysłaniu rozkazu wysłania "Raportu na żądanie" stan modułu zmienił się z "Wyłączony" na jakiś inny i przez 120 sekund stan modułu ciągle nie będzie miał wartości "Wyłączony", to program powinien przestać odpytywać urządzenie ramką REQ_DEVICE_STATE i skasować fiszkę "Monitoruj stan".
+

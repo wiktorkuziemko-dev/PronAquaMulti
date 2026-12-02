@@ -1,7 +1,7 @@
 # Protokół Komunikacyjny PronAquaMulti v1.0
 
-> Transkrypcja dokumentu `docs/zrodla/Protokol_Komunikacyjny_PronAquaMulti_v1.0_rev3892.pdf`
-> (autor: INTSOL, Warszawa, 23.11.2026) do Markdown. W razie rozbieżności rozstrzyga oryginał.
+> Transkrypcja dokumentu `docs/zrodla/Protokol_Komunikacyjny_PronAquaMulti_v1.0_rev3907.pdf`
+> (autor: INTSOL, Warszawa, 30.11.2026) do Markdown. W razie rozbieżności rozstrzyga oryginał.
 > Treść przepisana bez zmian merytorycznych; oczywiste literówki w nazwach typów poprawiono.
 > Uwagi transkrypcji oznaczone są jako **[Uwaga]** – to nie jest treść oryginału.
 > Pełna lista parametrów konfiguracyjnych w formie danych: [`parametry.csv`](parametry.csv).
@@ -72,7 +72,7 @@ w przypadku gdy ciąg jest krótszy niż dedykowany dla niego obszar pamięci.
 | REQ_DEVICE_STATE | 0x0015 | RE_REQ_DEVICE_STATE | 0x8015 | 0–20 B | 0–1024 B | 1.2.8 |
 | REQ_REPORT_ON_DEMAND | 0x0016 | RE_REQ_REPORT_ON_DEMAND | 0x8016 | 2 B | 2 B | 1.2.9 |
 | REQ_MONITOR_GSM | 0x0017 | RE_REQ_MONITOR_GSM | 0x8017 | 0 B | 0 B | 1.2.10 |
-| REQ_GET_MEASURE_REPORT | 0x0018 | RE_REQ_GET_MEASURE_REPORT | 0x8018 | 6 B | min. 18 B | 1.2.11 |
+| REQ_GET_MEASURE_REPORT | 0x0018 | RE_REQ_GET_MEASURE_REPORT | 0x8018 | 6 B | min. 22 B | 1.2.11 |
 | REQ_GET_MEASURE_COUNTERS | 0x0019 | RE_REQ_GET_MEASURE_COUNTERS | 0x8019 | 0–20 B | 0–1024 B | 1.2.12 |
 | REQ_SET_MEASURE_COUNTERS | 0x001A | RE_REQ_SET_MEASURE_COUNTERS | 0x801A | 0–1024 B | 0 B | 1.2.12 |
 | REQ_GET_DEVICE_COUNTERS | 0x001B | RE_REQ_GET_DEVICE_COUNTERS | 0x801B | 0–20 B | 0–1024 B | 1.2.13 |
@@ -320,8 +320,9 @@ Wspólne listy wartości używane niżej:
 | 1059 | 1 | Kierunek sygnalizacji alarmu 2 dla wejścia analogowego 4–20 mA kanału N (unsigned char) – *kierunek sygnalizacji alarmu* |
 | 1060 | 1 | Kierunek sygnalizacji alarmu 3 dla wejścia analogowego 4–20 mA kanału N (unsigned char) – *kierunek sygnalizacji alarmu* |
 | 1061 | 1 | Kierunek sygnalizacji alarmu 4 dla wejścia analogowego 4–20 mA kanału N (unsigned char) – *kierunek sygnalizacji alarmu* |
+| 1062 | 1 | Flaga wykorzystania trybu izolowanego dla wejścia impulsowego kanału N [ms] (unsigned char) **[Uwaga: jednostka [ms] przy fladze – prawdopodobnie błąd w oryginale; nowy w rev3907]** |
 
-> **[Uwaga]** Razem: 29 parametrów ogólnych + 8 × 61 parametrów kanałów = 517 parametrów.
+> **[Uwaga]** Razem: 29 parametrów ogólnych + 8 × 62 parametry kanałów = 525 parametrów (od rev3907; wcześniej 517).
 > Przykład: typ wejścia kanału 0 ma Id 1001, kanału 7 – Id 8001.
 
 #### 1.2.7. Ramka Time
@@ -382,6 +383,7 @@ od 0 do 10 bloków ConfBlock.
 | 13 | 2 | Napięcie stabilizowane [mV] (unsigned short) |
 | 14 | 1 | Stan sabotażu (unsigned char): 0 – brak; 1 – otwarcie pokrywki |
 | 15 | 1 | Aktualna temperatura [°C] (signed char) |
+| 16 | 2 | Czas do wyłączenia trybu „Monitor GSM” [s] (unsigned short) – nowy w rev3907 |
 
 #### 1.2.9. Ramka Report On Demand
 
@@ -428,18 +430,24 @@ Pole DATA REQ_GET_MEASURE_REPORT:
 | Start Minute Index | 2 | Numer minuty dnia, od której następuje żądanie przesłania danych (unsigned short) |
 | SUMA | 6 | |
 
-Pole DATA RE_REQ_GET_MEASURE_REPORT:
+Pole DATA RE_REQ_GET_MEASURE_REPORT (rev3907):
 
 | Parametr | Rozmiar [B] | Opis |
 | --- | --- | --- |
-| Day Index | 4 | W oryginale: „ID raportu na żądanie (unsigned short)” – prawdopodobnie numer indeksu dnia (unsigned long) |
-| Day Buff Size | 4 | Rozmiar dzienny bufora danych pomiarowych (unsigned long) |
-| Time | 4 | Czas (Epoch) dnia pomiarowego (unsigned long) |
+| Day Table Size | 4 | Liczba dni pomiarowych mieszczących się w pamięci urządzenia (w oryginale: unsigned short przy rozmiarze 4 B) – nowe w rev3907 |
+| Day Index | 4 | Numer indeksu w tablicy dni pomiarowych odczytanego raportu (w oryginale: unsigned short przy rozmiarze 4 B) |
+| Day Buff Size | 4 | Liczba minutowych zarejestrowanych raportów w danym dniu pomiarowym (unsigned long) |
+| Time | 4 | Czas dnia pomiarowego – północ danej doby pomiarowej w formacie Epoch (unsigned long) |
 | Input type | 1 | Typ wejścia kanału (unsigned char): 0 – nieaktywne; 1 – cyfrowe impulsowe; 2 – cyfrowe binarne; 3 – analogowe 2,5 V; 4 – analogowe 10 V; 5 – analogowe 4–20 mA |
 | Channel Nb | 1 | Numer kanału (1–8) (unsigned char) |
-| Report Number | 4 | Liczba przesłanych raportów |
+| Report Number | 4 | Liczba raportów minutowych przesyłanych w danej ramce (unsigned long) |
 | RepBlock[Report Number] | – | Bloki danych raportów |
-| SUMA | 18 + bloki | |
+| SUMA | 22 + bloki | |
+
+Day Index w zapytaniu: numer indeksu w tablicy dni pomiarowych żądanego raportu, od 0 do DayTableSize − 1.
+
+> **[Uwaga]** W oryginale SUMA = 18 B i „Min. 18 bajtów”, ale pola nagłówka sumują się do 22 B
+> (doszło pole Day Table Size). Program przyjmuje nagłówek 22 B – patrz `docs/decyzje.md`.
 
 Bloki **RepBlock**:
 
@@ -450,7 +458,7 @@ Bloki **RepBlock**:
 | Analogowe | Minute index (2 B); Stab Status (1 B: 0 – błąd stabilizacji, 1 – stabilizacja poprawna); Stab Time (2 B, signed short, ms); Min Value (2 B, signed short); Max Value (2 B, signed short); Mean Value (2 B, signed short) |
 
 > **[Uwaga]** Zapytanie nie zawiera numeru kanału, a odpowiedź opisuje jeden kanał (Channel Nb).
-> Nie opisano, jak pobrać dane pozostałych kanałów ani jak wykryć koniec danych dnia.
+> Nie opisano, jak pobrać dane pozostałych kanałów.
 > Rozmiar bloku nieaktywnego kanału (typ 0) nie jest określony. Patrz `docs/decyzje.md`.
 
 #### 1.2.12. Ramka Measure Counters

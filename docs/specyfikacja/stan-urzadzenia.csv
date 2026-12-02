@@ -14,3 +14,4 @@ id;rozmiar_B;typ;prezentacja;nazwa;jednostka;wartosci;uwagi
 13;2;u16;millivolts;Napięcie stabilizowane;mV;;
 14;1;u8;enum;Stan sabotażu;;"0=brak; 1=otwarcie pokrywki";
 15;1;i8;number;Aktualna temperatura;°C;;Skala 1 °C, spójna z Id 28 konfiguracji
+16;2;u16;number;Czas do wyłączenia trybu „Monitor GSM”;s;;Nowy w rev3907
